@@ -2460,12 +2460,18 @@ if [ "$MODE" = "review" ]; then
     fi
     { printf '%s\n\n' "${MSG:-Review the selected changes.} Report concrete issues only and cite file:line."; printf '%s\n' "$review_source"; printf '%s\n' "Do not edit files. Read the remote repository directly and return only actionable findings."; } > "$msgfile"
     title="review: ${DIR##*/}"
-  elif [ -n "$PR" ]; then
-    default_intro="Review the following diff for GitHub PR #$PR."; title="review PR #$PR: ${DIR##*/}"
   else
-    default_intro="Review the following git diff."; title="review: ${DIR##*/}"
+    # Local diff upload. Only this path embeds the diff: the remote-review
+    # branch above already wrote its own message (the remote worker reads the
+    # repo itself) and must not be overwritten, nor reference default_intro,
+    # which is unset there (set -u aborted the whole review on remote servers).
+    if [ -n "$PR" ]; then
+      default_intro="Review the following diff for GitHub PR #$PR."; title="review PR #$PR: ${DIR##*/}"
+    else
+      default_intro="Review the following git diff."; title="review: ${DIR##*/}"
+    fi
+    { printf '%s\n\n```diff\n' "${MSG:-$default_intro} Report concrete issues only; cite file:line."; cat "$diff"; printf '\n```\n'; } > "$msgfile"
   fi
-  { printf '%s\n\n```diff\n' "${MSG:-$default_intro} Report concrete issues only; cite file:line."; cat "$diff"; printf '\n```\n'; } > "$msgfile"
 elif [ "$MODE" = "task" ] || [ "$MODE" = "bulk" ]; then
   # Durable, re-readable brief: the full prompt is copied into the worker's
   # worktree (after spawn, below) as ./.opencode-task-brief.md, and the
