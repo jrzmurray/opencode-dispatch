@@ -68,8 +68,8 @@ Claude install (--claude):
   scripts/opencode-guard.sh         -> same dirs
   scripts/opencode-install-check.mjs -> same dirs (drift check)
   scripts/{spawn-agent,agent-status,agent-cleanup,agent-worker-guard,
-          worktree-utils,opencode-server,api-dialect,oc-api,agent-config,
-          server-profiles,prune-named-sessions}.mjs
+          worktree-utils,remote-task-utils,opencode-server,api-dialect,oc-api,
+          agent-config,server-profiles,prune-named-sessions}.mjs
   scripts/server-credentials.cjs    -> same dirs (task/bulk worker launcher,
                                        profile resolver, shared credential
                                        parser; the dispatcher finds them next
@@ -232,7 +232,7 @@ echo "claude: $CLAUDE"
 # Scripts every install carries. The agent launcher (task/bulk edit workers) is
 # installed beside opencode-dispatch.sh, which locates it relative to itself.
 DISPATCH_SCRIPTS="opencode-dispatch.sh opencode-hang-diag.sh opencode-set-model.sh opencode-guard.sh opencode-install-check.mjs"
-LAUNCHER_SCRIPTS="spawn-agent.mjs agent-status.mjs agent-cleanup.mjs agent-worker-guard.mjs worktree-utils.mjs opencode-server.mjs api-dialect.mjs oc-api.mjs agent-config.mjs server-credentials.cjs server-profiles.mjs prune-named-sessions.mjs"
+LAUNCHER_SCRIPTS="spawn-agent.mjs agent-status.mjs agent-cleanup.mjs agent-worker-guard.mjs worktree-utils.mjs remote-task-utils.mjs opencode-server.mjs project-select.mjs api-dialect.mjs oc-api.mjs agent-config.mjs server-credentials.cjs server-profiles.mjs prune-named-sessions.mjs"
 STAMP_NAME=".opencode-dispatch-install.json"
 
 # Install the script set into $1. Profile scope also (a) removes files a previous

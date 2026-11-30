@@ -80,8 +80,10 @@
 #                             dir). For remote endpoints this must be an absolute
 #                             path on the server; it is not resolved against a
 #                             projects root.
-#   --project <id|name|path>  (remote task/bulk) select a project known to the
-#                             server and resolve its canonical server-side path.
+#   --project <id|name|path>  (remote review/task/bulk) select a project known
+#                             to the server and resolve its canonical path.
+#                             For review, the session is rooted at that path;
+#                             task/bulk create a v2 worktree from it.
 #   --remote                  Treat this endpoint as remote even if addressed via
 #                             localhost (for example, an SSH tunnel).
 #   --prompt-file <path>      (run modes + send) preferred source of the
@@ -353,10 +355,10 @@ Run-mode flags (review|plan|ask|task|bulk):
   --agent <name>      Override the agent (plan|ask -> plan; task|bulk -> auto).
   --dir <path>        Directory to root the session in (default: current dir).
                       For remote servers, use an absolute path on that server.
-  --project <id|name|path>  (remote task/bulk) resolve an OpenCode project on
-                      the server and create the worker from its canonical path.
-                      It can be different on each invocation; do not combine
-                      it with --dir.
+  --project <id|name|path>  (remote review/task/bulk) resolve an OpenCode
+                      project on the server. Review roots its session at that
+                      path; task/bulk create a worker worktree from it.
+                      Different on each invocation; not combinable with --dir.
   --remote            Treat this endpoint as remote (also useful with SSH tunnels).
   --prompt-file <path>  Preferred prompt source (alias: --brief). Plain
                       positional prompt text
@@ -656,8 +658,8 @@ if [ "$SERVER_IS_REMOTE" = "1" ] && [[ "$DIR" != /* ]]; then
 fi
 if [ -n "$PROJECT_SELECTOR" ]; then
   case "$MODE" in
-    task|bulk) ;;
-    *) echo "error: --project is only supported for remote task/bulk" >&2; exit 2 ;;
+    review|task|bulk) ;;
+    *) echo "error: --project is only supported for remote review/task/bulk" >&2; exit 2 ;;
   esac
   if [ "$SERVER_IS_REMOTE" != "1" ]; then
     echo "error: --project requires a remote server endpoint" >&2
@@ -667,6 +669,15 @@ if [ -n "$PROJECT_SELECTOR" ]; then
     echo "error: use either --project or --dir, not both" >&2
     exit 2
   fi
+  # One owner for selector interpretation: the shared project-select module.
+  # The resolved canonical path is used to root review's session and is passed
+  # on to the launcher for task/bulk (which still fetch the project record to
+  # create a worktree, but no longer reinterpret the user's selector).
+  _resolved="$(node "$SCRIPT_DIR/project-select.mjs" --server "$BASE_URL" --selector "$PROJECT_SELECTOR" 2>&1)" || {
+    echo "error: $_resolved" >&2
+    exit 2
+  }
+  DIR="$_resolved"
 fi
 # Binding a non-loopback interface without a password would expose a locally
 # started server on the network. Remote profiles are only API targets here.
@@ -783,7 +794,7 @@ prompt_rebuild() {  # $1 = leading positional arg to keep ("" = none); rest = pr
   [ -n "$REPO" ] && args+=( --repo "$REPO" )
   [ -n "$PR" ] && args+=( --pr "$PR" )
   [ -n "$SCOPE" ] && args+=( --scope "$SCOPE" )
-  if [ -n "$PROJECT_SELECTOR" ]; then args+=( --project "$PROJECT_SELECTOR" ); else args+=( --dir "$DIR" ); fi
+  if [ -n "$PROJECT_SELECTOR" ]; then args+=( --project "$DIR" ); else args+=( --dir "$DIR" ); fi
   [ -n "$FORMAT" ] && args+=( --json )
   [ -n "$TAIL_SET" ] && args+=( --tail "$TAIL" )
   [ -n "$TURNS" ] && args+=( --turns "$TURNS" )
@@ -2515,7 +2526,7 @@ if [ "$MODE" = "task" ] || [ "$MODE" = "bulk" ]; then
     exit 5
   fi
   spawn_args=("$spawn" --server "$BASE_URL" --opencode "$(client_bin)" --agent "${AGENT_USE:-auto}" --prompt-file "$msgfile" --allow-edit --allow-bash)
-  if [ -n "$PROJECT_SELECTOR" ]; then spawn_args+=(--project "$PROJECT_SELECTOR"); else spawn_args+=(--from "$DIR"); fi
+  if [ -n "$PROJECT_SELECTOR" ]; then spawn_args+=(--project "$DIR"); else spawn_args+=(--from "$DIR"); fi
   [ "$SERVER_IS_REMOTE" = "1" ] && spawn_args+=(--remote)
   [ -n "$BASE" ] && spawn_args+=(--base "$BASE")
   [ -n "$MODEL" ] && spawn_args+=(--model "$MODEL")
