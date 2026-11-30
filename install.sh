@@ -68,7 +68,7 @@ Claude install (--claude):
   scripts/opencode-guard.sh         -> same dirs
   scripts/opencode-install-check.mjs -> same dirs (drift check)
   scripts/{spawn-agent,agent-status,agent-cleanup,agent-worker-guard,
-          worktree-utils,remote-task-utils,opencode-server,api-dialect,oc-api,
+          worktree-utils,remote-task-utils,opencode-server,project-select,api-dialect,oc-api,
           agent-config,server-profiles,prune-named-sessions}.mjs
   scripts/server-credentials.cjs    -> same dirs (task/bulk worker launcher,
                                        profile resolver, shared credential

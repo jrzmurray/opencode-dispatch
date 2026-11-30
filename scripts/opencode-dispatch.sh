@@ -673,7 +673,12 @@ if [ -n "$PROJECT_SELECTOR" ]; then
   # The resolved canonical path is used to root review's session and is passed
   # on to the launcher for task/bulk (which still fetch the project record to
   # create a worktree, but no longer reinterpret the user's selector).
-  _resolved="$(node "$SCRIPT_DIR/project-select.mjs" --server "$BASE_URL" --selector "$PROJECT_SELECTOR" 2>&1)" || {
+  # Credentials live in shell vars (profile/env), not in the child's env —
+  # pass them exactly like oc_api and the launcher do. Helpers are resolved
+  # from ORCHESTRATION_ROOT when the user supplied one.
+  _resolved="$(OPENCODE_PASSWORD="${SERVE_PASSWORD:-}" OPENCODE_SERVER_PASSWORD="${SERVE_PASSWORD:-}" \
+    OPENCODE_SERVER_USERNAME="${SERVE_USERNAME:-${OPENCODE_SERVER_USERNAME:-opencode}}" \
+    node "${ORCHESTRATION_ROOT:-$SCRIPT_DIR}/project-select.mjs" --server "$BASE_URL" --selector "$PROJECT_SELECTOR" 2>&1)" || {
     echo "error: $_resolved" >&2
     exit 2
   }

@@ -16,7 +16,7 @@ export function projectPath(project) {
   return project?.canonical || project?.directory || project?.worktree || project?.root || "";
 }
 
-function sameRemotePath(left, right) {
+export function sameRemotePath(left, right) {
   return Boolean(left && right && pathPosix.normalize(left) === pathPosix.normalize(right));
 }
 

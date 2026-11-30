@@ -11,7 +11,7 @@ import pathPosix from "node:path/posix";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { OpenCodeClient } from "./opencode-server.mjs";
-import { projectPath, selectRemoteProject } from "./project-select.mjs";
+import { projectPath, sameRemotePath, selectRemoteProject } from "./project-select.mjs";
 import { resolveAgentModel } from "./agent-config.mjs";
 import { API_V1, API_V2, clientAuthEnv, clientVersion, pairingStatus } from "./api-dialect.mjs";
 import { deleteRemoteTaskRecord, writeRemoteTaskRecord } from "./remote-task-utils.mjs";
