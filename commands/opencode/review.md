@@ -1,6 +1,6 @@
 ---
 description: Review local git changes or a GitHub PR via opencode (waits to completion; wakes on done)
-argument-hint: '[--server <name>] [--pr <n>] [--repo <owner/repo>] [--base <ref>] [--scope auto|working-tree|branch] [--model provider/model] [--effort low|medium|high|xhigh|max] [--timeout <N>] [--wait|--background] [--follow] [--direct]'
+argument-hint: '[--server <name>] [--project <id|name|path>] [--pr <n>] [--repo <owner/repo>] [--base <ref>] [--scope auto|working-tree|branch] [--model provider/model] [--effort low|medium|high|xhigh|max] [--timeout <N>] [--wait|--background] [--follow] [--direct]'
 allowed-tools: Bash(bash:*), Bash(opencode:*), Bash(git:*), Bash(gh:*), Read
 ---
 
@@ -35,6 +35,11 @@ bash "$HOME/.claude/scripts/opencode-dispatch.sh" review --background $ARGUMENTS
   `gh` resolves the bare PR number from the current directory's git remote, so
   when the session's `--dir` has no remote (e.g. a skill repo), pass
   `--repo <owner/repo>` explicitly — otherwise gh fails with "no git remotes found".
+- `--project <id|name|path>` — remote-only: select a project the v2 server
+  knows (by id, name, absolute canonical path, or basename). The review session
+  is rooted at that project and the diff command runs there — no local path
+  needed. Cannot be combined with `--dir`; use `--dir <absolute-path>` if you
+  already know the server-side path.
 - `--base <ref>` scopes to `<ref>...HEAD`; default is the working tree.
 - `--scope <auto|working-tree|branch>` — what to diff: `auto` = `--base` range
   when given, else the working tree; `working-tree` = uncommitted changes only;

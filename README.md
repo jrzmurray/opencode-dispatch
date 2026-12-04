@@ -25,7 +25,7 @@ worker scripts are documented under "Agent launcher scripts" below.
 | `scripts/opencode-guard.sh` | `~/.claude/scripts/opencode-guard.sh` | PreToolUse hook (Bash matcher) that throws if `opencode-dispatch.sh` output is piped through `tail`. |
 | `commands/opencode/*.md` | `~/.claude/commands/opencode/` | Claude Code slash-command instructions. |
 | `install.sh` | not installed | Installs the surfaces above, registers the tail-guard hook in `~/.claude/settings.json` (merged, never clobbered), and copies the config samples (`config/opencode.json`, `config/servers.json.example`) into `~/.config/…` only when no file exists there yet. It never reads or writes provider credentials. |
-| `scripts/spawn-agent.mjs` and helpers (`agent-status.mjs`, `agent-cleanup.mjs`, `agent-worker-guard.mjs`, `worktree-utils.mjs`, `opencode-server.mjs`, `api-dialect.mjs`, `oc-api.mjs`, `agent-config.mjs`, `server-profiles.mjs`, `server-credentials.cjs`, `prune-named-sessions.mjs`) | `~/.claude/scripts/` (next to the dispatch script; repo scope: `<repo>/.claude/scripts/`; Codex profile: its own scripts dir) | Allocates worktrees, runs the target repo's bootstrap hook, verifies sessions, reports status, cleans up, prunes old named sessions, resolves profiles/credentials, and owns the v1/v2 API dialect layer. |
+| `scripts/spawn-agent.mjs` and helpers (`agent-status.mjs`, `agent-cleanup.mjs`, `agent-worker-guard.mjs`, `worktree-utils.mjs`, `remote-task-utils.mjs`, `opencode-server.mjs`, `project-select.mjs`, `api-dialect.mjs`, `oc-api.mjs`, `agent-config.mjs`, `server-profiles.mjs`, `server-credentials.cjs`, `prune-named-sessions.mjs`) | `~/.claude/scripts/` (next to the dispatch script; repo scope: `<repo>/.claude/scripts/`; Codex profile: its own scripts dir) | Allocates worktrees, runs the target repo's bootstrap hook, verifies sessions, resolves remote `--project` selectors, reports status, cleans up, prunes old named sessions, resolves profiles/credentials, and owns the v1/v2 API dialect layer. |
 
 The skill repository is not the worker repository. `install.sh` installs the
 launcher scripts next to `opencode-dispatch.sh`, and the dispatcher finds them
@@ -54,13 +54,17 @@ What each item is actually needed for:
 - **An authenticated OpenCode provider** — run `opencode auth login` once per
   provider. The dispatcher uses OpenCode's own credential store; the separate
   Go usage script can also read `OPENCODE_GO_API_KEYS` as described below.
-- **The launcher scripts (`scripts/*.mjs`, in this repo)** — only the
-  edit-capable `task` and `bulk` modes need them: `spawn-agent.mjs`,
-  `worktree-utils.mjs`, `opencode-server.mjs`, `agent-worker-guard.mjs`,
-  `agent-status.mjs`, and `agent-cleanup.mjs`. `install.sh` copies them next
-  to `opencode-dispatch.sh`, which finds them in its own directory (override
-  with `OPENCODE_ORCHESTRATION_ROOT` or `--orchestration-root`). A per-repo bootstrap hook is optional (see below). Read-only and control modes (`review`, `plan`, `ask`,
-  `follow`, `status`, `history`, `send`, `abort`, …) run without them.
+- **The launcher scripts (`scripts/*.mjs`, in this repo)** — the edit-capable
+  `task` and `bulk` modes need `spawn-agent.mjs`, `worktree-utils.mjs`,
+  `opencode-server.mjs`, `agent-worker-guard.mjs`, `agent-status.mjs`, and
+  `agent-cleanup.mjs`. Every remote `--project` invocation (review/task/bulk)
+  also needs `project-select.mjs`: the dispatcher resolves the selector to a
+  canonical server path once and passes that path to the launcher; plain
+  `--dir` invocations do not use it. `install.sh` copies them next to
+  `opencode-dispatch.sh`, which finds them in its own directory (override with
+  `OPENCODE_ORCHESTRATION_ROOT` or `--orchestration-root`). A per-repo bootstrap
+  hook is optional (see below). Other read-only and control modes (`plan`,
+  `ask`, `follow`, `status`, `history`, `send`, `abort`, …) run without them.
 - **Dirty source worktrees are allowed for edit tasks** — workers start from the
   selected Git ref (`HEAD` by default); uncommitted source changes stay in the
   source checkout and are not copied into a worker worktree.
@@ -637,6 +641,7 @@ Server selection:
   --port <N>                 server port (profile/env/default 4096)
   --host <addr>              addressable host (never 0.0.0.0/::)
   --listen <addr>            (serve) bind interface for `opencode serve`
+  --project <id|name|path>   (remote review/task/bulk) resolve a server project
   --stop | --restart         (serve) stop or restart the profile's server
 
 Control modes:
@@ -651,17 +656,22 @@ inherited; otherwise provide `--dir` and configure credentials for that address.
 Add `--remote` when reaching a remote server through `localhost`, such as an SSH
 tunnel.
 
-For remote `task` and `bulk`, pass `--project <id|name|path>` to resolve a
-project from the remote server's OpenCode project list. The launcher sends the
-resolved canonical path to the worktree API, so you do not need to know the
-server's filesystem layout. Select a different project on each invocation:
+For remote `review`, `task`, and `bulk`, pass `--project <id|name|path>` to
+resolve a project from the remote server's OpenCode project list (v2 only). The
+selector may be a project id, name, absolute canonical path, or basename. For
+`task`/`bulk` the launcher sends the resolved path to the worktree API; for
+`review` the dispatcher roots the session at that project and runs the diff
+command there — no worktree is created. You do not need to know the server's
+filesystem layout, and you can select a different project on each invocation:
 
 ```sh
+opencode-dispatch.sh review --server ideapad5 --project my-service --base main
 opencode-dispatch.sh task --server ideapad5 --project my-service "Add a health endpoint"
 ```
 
-`--project` is task/bulk-only and cannot be combined with `--dir`; a profile's
-`dir` remains the default when neither is given.
+`--project` is review/task/bulk-only, requires a remote endpoint, and cannot be
+combined with `--dir`; a profile's `dir` remains the default when neither is
+given.
 
 **`--background` is the default for every run mode** (`review`, `plan`, `ask`,
 `task`, `bulk`). The job runs in the background on the persistent opencode

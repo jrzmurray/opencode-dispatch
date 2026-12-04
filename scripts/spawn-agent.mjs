@@ -11,6 +11,7 @@ import pathPosix from "node:path/posix";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { OpenCodeClient } from "./opencode-server.mjs";
+import { projectPath, sameRemotePath, selectRemoteProject } from "./project-select.mjs";
 import { resolveAgentModel } from "./agent-config.mjs";
 import { API_V1, API_V2, clientAuthEnv, clientVersion, pairingStatus } from "./api-dialect.mjs";
 import { deleteRemoteTaskRecord, writeRemoteTaskRecord } from "./remote-task-utils.mjs";
@@ -335,35 +336,6 @@ async function rollback({ repository, layout, record, client, sessionId, error }
       cleanupError: cleanupError?.message || String(cleanupError),
     });
   }
-}
-
-function projectPath(project) {
-  return project?.canonical || project?.directory || project?.worktree || project?.root || "";
-}
-
-function sameRemotePath(left, right) {
-  return Boolean(left && right && pathPosix.normalize(left) === pathPosix.normalize(right));
-}
-
-function selectRemoteProject(projects, selector) {
-  const byIdOrName = projects.filter((project) => project.id === selector || project.name === selector);
-  if (byIdOrName.length === 1) return byIdOrName[0];
-  if (byIdOrName.length > 1) {
-    throw new Error(`remote project selector "${selector}" matches multiple projects; use a project ID or canonical path`);
-  }
-  const isPath = pathPosix.isAbsolute(selector);
-  const matches = projects.filter((project) => {
-    const canonical = projectPath(project);
-    return isPath
-      ? sameRemotePath(canonical, selector)
-      : Boolean(canonical && pathPosix.basename(canonical) === selector);
-  });
-  if (matches.length === 0) {
-    const available = projects.map((project) => `${project.name ? `${project.name} (` : ""}${project.id || "?"}${project.name ? ")" : ""}: ${projectPath(project) || "<no canonical path>"}`).join("; ");
-    throw new Error(`remote project "${selector}" was not found. Available projects: ${available || "none"}`);
-  }
-  if (matches.length > 1) throw new Error(`remote project selector "${selector}" is ambiguous; use --project with a project ID or canonical path`);
-  return matches[0];
 }
 
 async function remoteBootstrapCommand(client, options, sourcePath, canonicalPath) {

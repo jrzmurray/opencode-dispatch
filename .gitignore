@@ -3,3 +3,5 @@
 .env.local
 .opencode-claims/
 servers.json
+.codex
+.claude
